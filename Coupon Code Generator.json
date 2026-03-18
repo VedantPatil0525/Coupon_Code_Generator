@@ -1,0 +1,575 @@
+{
+  "name": "Coupon Code Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const saleConfig = $input.item.json;\nconst userName = saleConfig.userName || 'Customer';\nconst userEmail = saleConfig.userEmail || '';\nconst timestamp = Date.now();\n\nfunction randomString(length) {\n  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';\n  let result = '';\n  for (let i = 0; i < length; i++) {\n    result += chars.charAt(Math.floor(Math.random() * chars.length));\n  }\n  return result;\n}\n\nfunction getInitials(name) {\n  return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 3);\n}\n\nfunction getEmailPrefix(email) {\n  return email.split('@')[0].toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 6);\n}\n\nconst patterns = [\n  () => `SAVE${getInitials(userName)}${Math.floor(timestamp % 10000)}`,\n  () => `${getEmailPrefix(userEmail)}OFF${saleConfig.discountPercent}`,\n  () => `VIP${randomString(4)}${saleConfig.discountPercent}`,\n  () => `FLASH${randomString(5)}`,\n  () => `${userName.substring(0, 4).toUpperCase()}${timestamp.toString().slice(-5)}`,\n  () => `DEAL${saleConfig.discountPercent}${randomString(4)}`\n];\n\nconst couponCode = patterns[Math.floor(Math.random() * patterns.length)]();\n\nconst now = new Date();\nconst expiresAt = new Date(now.getTime() + (saleConfig.validityHours || 24) * 60 * 60 * 1000);\nconst reminderAt = new Date(expiresAt.getTime() - (saleConfig.reminderHours || 2) * 60 * 60 * 1000);\n\nreturn {\n  json: {\n    ...saleConfig,\n    couponCode,\n    generatedAt: now.toISOString(),\n    expiresAtISO: expiresAt.toISOString(),\n    reminderAtISO: reminderAt.toISOString(),\n    waitUntilReminderMs: reminderAt.getTime() - now.getTime(),\n    waitUntilExpiryMs: expiresAt.getTime() - now.getTime()\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "de9b3ec1-7ae2-4b59-9e2b-bcd49f158709",
+      "name": "Generate Coupon Code",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8",
+          "mode": "list",
+          "cachedResultName": "n8n Workshop Pattern Technologies",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Discounted",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "e09f0600-a915-4c7b-834b-ddff41d98613",
+      "name": "Read Sheet Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Urc9QPDeIM3EeEZ",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -112,
+        -64
+      ],
+      "id": "cbdb2112-f912-4c88-8944-cc58838b9e42",
+      "name": "Daily Scheduler"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        96
+      ],
+      "id": "e012c060-63a1-4cbe-913e-60e61f036e38",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3bc7e783-7b88-4718-bc41-5287bd0eaec1",
+              "leftValue": "={{ $json.Status }}",
+              "rightValue": "ACTIVE",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "de96c8d1-87d6-492a-a763-5150ec621a9e",
+              "leftValue": "={{ $json.Email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "d24ffe44-994b-4201-8776-801669291f7a",
+              "leftValue": "={{ $json.Opted_in }}",
+              "rightValue": "Yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "c3ebd141-b52c-4fdf-aeef-42902df2a205",
+      "name": "Filter Eligible Recipients"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8922da22-dd6f-4c9b-9262-4428d66ca8e0",
+              "name": "userEmail",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "970986e3-7816-4a73-b96d-5d604a3f33d7",
+              "name": "userName",
+              "value": "={{ $json.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "a7738bfd-ad7d-4fa5-a7a4-cf3e8ab7fe8d",
+              "name": "couponType",
+              "value": "PERSONALIZED",
+              "type": "string"
+            },
+            {
+              "id": "4aa9ec61-f7b3-4660-bcca-4dac0283141f",
+              "name": "discountPercent",
+              "value": "={{ $json.DiscountPercent || 20 }}",
+              "type": "number"
+            },
+            {
+              "id": "3e7f116b-31ed-46c1-8f01-e72578c1ff0c",
+              "name": "validityHours",
+              "value": 0.0167,
+              "type": "number"
+            },
+            {
+              "id": "2265f3a9-4bf8-4aac-9ac0-b938df0b27a3",
+              "name": "reminderHours",
+              "value": 0.008,
+              "type": "number"
+            },
+            {
+              "id": "13de0a63-12cd-4eb6-89a7-c9c6e6fecdb6",
+              "name": "notificationEmail",
+              "value": "=vedpatil1432@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "7b5a3c99-05f6-4d9d-956a-870b3776af83",
+              "name": "storeUrl",
+              "value": "https://www.pattern.com/home-alt",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        0
+      ],
+      "id": "1848a744-9445-43ca-9b91-5f47771902df",
+      "name": "Prepare Coupon Config"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0b8897f-d29f-41ee-9885-65c3bf9a3015",
+              "name": "couponCode",
+              "value": "={{ $json.couponCode }}",
+              "type": "string"
+            },
+            {
+              "id": "741bfe09-761d-40fc-be15-61e08bdf3bcd",
+              "name": "userEmail",
+              "value": "={{ $json.userEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "664e41ce-c320-417a-83c3-462fa8ac8321",
+              "name": "userName",
+              "value": "={{ $json.userName }}",
+              "type": "string"
+            },
+            {
+              "id": "abb9100f-31e4-43a3-b397-715add119e19",
+              "name": "discountPercent",
+              "value": "={{ $json.discountPercent }}",
+              "type": "number"
+            },
+            {
+              "id": "8730d221-b496-4c06-9111-e166cb62301e",
+              "name": "createdAt",
+              "value": "={{ $now.format('yyyy-MM-dd HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "a25ea70d-78cb-4365-894d-7743954e5031",
+              "name": "expiresAt",
+              "value": "={{ $now.plus({ hours: $json.validityHours }).format('yyyy-MM-dd HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "1061f029-7a11-431b-b9b8-b9feacced104",
+              "name": "status",
+              "value": "ACTIVE",
+              "type": "string"
+            },
+            {
+              "id": "46a71ec4-5950-4805-99c0-3f5929d26a27",
+              "name": "couponType",
+              "value": "={{ $json.couponType }}",
+              "type": "string"
+            },
+            {
+              "id": "8cd8b70d-e2c4-43cf-8f2c-b19403f1dcee",
+              "name": "usageCount",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "2f116950-8f7e-4fff-87b6-ea3c4d4a4f49",
+              "name": "maxUsage",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "be76bbcf-7bb8-4c95-9d14-9ecd92367801",
+              "name": "notificationEmail",
+              "value": "={{ $json.notificationEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "32534b79-7e72-4edc-9933-c8190526908c",
+              "name": "storeUrl",
+              "value": "={{ $json.storeUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "76bf3ffc-5a34-4a5f-b18f-3cd87d9c6598",
+              "name": "validityHours",
+              "value": "={{ $json.validityHours }}",
+              "type": "number"
+            },
+            {
+              "id": "ca0774cc-a604-48a8-b86d-a445ffaceb5f",
+              "name": "reminderHours",
+              "value": "={{ $json.reminderHours }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "51b49a43-58cf-4d81-bf2f-13fe53628503",
+      "name": "Format Coupon Record"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8",
+          "mode": "list",
+          "cachedResultName": "n8n Workshop Pattern Technologies",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1249244215,
+          "mode": "list",
+          "cachedResultName": "Coupons",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L4w5rWexapU5EIu2tfeCagDINbmpsfLziW-MpSGN7G8/edit#gid=1249244215"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CouponCode": "={{ $json.couponCode }}",
+            "UserEmail": "={{ $json.userEmail }}",
+            "UserName": "={{ $json.userName }}",
+            "DiscountPercent": "={{ $json.discountPercent }}",
+            "Status": "={{ $json.Status }}",
+            "CreatedAt": "={{ $json.createdAt }}",
+            "ExpiresAt": "={{ $json.expiresAt }}",
+            "CouponType": "={{ $json.couponType }}",
+            "UsageCount": "={{ $json.usageCount }}",
+            "MaxUsage": "={{ $json.maxUsage }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "CouponCode",
+              "displayName": "CouponCode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserEmail",
+              "displayName": "UserEmail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UserName",
+              "displayName": "UserName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DiscountPercent",
+              "displayName": "DiscountPercent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CreatedAt",
+              "displayName": "CreatedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ExpiresAt",
+              "displayName": "ExpiresAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CouponType",
+              "displayName": "CouponType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "UsageCount",
+              "displayName": "UsageCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "MaxUsage",
+              "displayName": "MaxUsage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "7a8f3fe6-7fe3-4a80-b8ce-c03a0b7b57f5",
+      "name": "Log Coupon to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Urc9QPDeIM3EeEZ",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.UserEmail }}",
+        "subject": "=🎁 Your Exclusive {{ $json.DiscountPercent }}% Off Coupon, !{{ $json.UserName }}",
+        "message": "=A1 — Coupon Email (Gmail — Send Coupon to User)   <!DOCTYPE html> <html> <body style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f5f5f5\">   <div style=\"background:#1a1a2e;color:#fff;padding:30px;border-radius:12px;text-align:center\">     <h1 style=\"font-size:48px;margin:0\">🎁</h1>     <h2 style=\"color:#e94560;margin:10px 0\">Hey{{ $json.UserName }}</h2>     <p style=\"font-size:18px;color:#ccc\">We have an exclusive offer just for you!</p>     <div style=\"background:#e94560;border-radius:8px;padding:20px;margin:20px 0\">       <p style=\"font-size:14px;color:#fff;margin:0;text-transform:uppercase;letter-spacing:2px\">Your Coupon Code</p>       <h2 style=\"font-size:36px;letter-spacing:6px;margin:8px 0;color:#fff;font-family:monospace\">{{ $json.CouponCode }}</h2>       <p style=\"font-size:28px;font-weight:bold;color:#fff;margin:0\">{{ $json.DiscountPercent }}% OFF</p>     </div>     <div style=\"background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin:15px 0\">       <p style=\"color:#aaa;font-size:13px;margin:0\">⏰ Expires: <strong style=\"color:#fff\">{{ $json.ExpiresAt }}</strong></p>       <p style=\"color:#aaa;font-size:12px;margin:5px 0 0\">Single use only — don't share this code!</p>     </div>     <a href=\"{{ $('Format Coupon Record').item.json.storeUrl }}?discount={{ $json.CouponCode }}\" style=\"display:inline-block;background:#fff;color:#1a1a2e;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:10px;font-size:16px\">Shop Now →</a>   </div>   <p style=\"color:#999;font-size:12px;text-align:center;margin-top:20px\">You're receiving this because you opted in to our promotions.<br>This coupon is valid for a single purchase only.</p> </body> </html>   A2 — Expiry Reminder (Gmail — Send Expiry Reminder)   <!DOCTYPE html> <html> <body style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f5f5f5\">   <div style=\"background:#1a1a2e;color:#fff;padding:30px;border-radius:12px;text-align:center\">     <h1 style=\"font-size:48px;margin:0\">⏰</h1>     <h2 style=\"color:#f5a623;margin:10px 0\">Your coupon is about to expire!</h2>     <p style=\"color:#ccc\">Hey {{ $json.UserName }}, you still haven't used your {{ $json.DiscountPercent }}% off coupon.</p>     <div style=\"background:#f5a623;border-radius:8px;padding:20px;margin:20px 0\">       <p style=\"font-size:14px;color:#1a1a2e;margin:0;font-weight:bold\">EXPIRING SOON</p>       <h2 style=\"font-size:32px;letter-spacing:6px;margin:8px 0;color:#1a1a2e;font-family:monospace\">{{ $json.CouponCode }}</h2>       <p style=\"font-size:22px;font-weight:bold;color:#1a1a2e;margin:0\">{{ $json.DiscountPercent }}% OFF — Expires: {{ $json.ExpiresAt }}</p>     </div>     <a href=\"{{ $('Format Coupon Record').item.json.storeUrl }}?discount={{ $json.CouponCode }}\" style=\"display:inline-block;background:#fff;color:#1a1a2e;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:10px;font-size:16px\">Use It Now →</a>   </div> </body> </html>  A3 — User Expiry Notice (Gmail — Notify User of Expiry)   <!DOCTYPE html> <html> <body style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f5f5f5\">   <div style=\"background:#1a1a2e;color:#fff;padding:30px;border-radius:12px;text-align:center\">     <h1 style=\"font-size:48px;margin:0\">😔</h1>     <h2 style=\"color:#aaa;margin:10px 0\">Your coupon has expired</h2>     <p style=\"color:#ccc\">Hey {{ $json.UserName }}, your <strong style=\"color:#fff\">{{ $json.DiscountPercent }}% off</strong> coupon <span style=\"font-family:monospace;color:#e94560\">{{ $json.CouponCode }}</span> expired on {{ $json.ExpiresAt }}.</p>     <div style=\"background:rgba(255,255,255,0.07);border-radius:8px;padding:16px;margin:20px 0\">       <p style=\"color:#aaa;font-size:14px;margin:0\">Stay tuned — more exclusive deals are on their way. 👀</p>     </div>   </div>   <p style=\"color:#999;font-size:12px;text-align:center;margin-top:20px\">You're receiving this because you opted in to our promotions.</p> </body> </html>  ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        0
+      ],
+      "id": "cecabe38-393f-4bb9-b79e-81c28fc1e46f",
+      "name": "Send Coupon Email to Customers",
+      "webhookId": "54fe365e-872c-4eb8-9c79-4864c0880b94",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "TOpGwVWOL37PM5qd",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Generate Coupon Code": {
+      "main": [
+        [
+          {
+            "node": "Format Coupon Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sheet Data": {
+      "main": [
+        [
+          {
+            "node": "Filter Eligible Recipients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Scheduler": {
+      "main": [
+        [
+          {
+            "node": "Read Sheet Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Sheet Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Eligible Recipients": {
+      "main": [
+        [
+          {
+            "node": "Prepare Coupon Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Coupon Config": {
+      "main": [
+        [
+          {
+            "node": "Generate Coupon Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Coupon Record": {
+      "main": [
+        [
+          {
+            "node": "Log Coupon to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Coupon to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send Coupon Email to Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0838774b-2780-441a-b793-45281ad4df34",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "41fe30c6f109bb80598c535e863fdc2ce815f6113d777d1e6c77ee8eeb6cf7f6"
+  },
+  "id": "gowrvKvxQYSRDZHu",
+  "tags": []
+}
